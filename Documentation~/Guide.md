@@ -44,10 +44,10 @@ Photon Voice 2 already contains PUN 2. If you import only Photon Voice 2, you ge
    **TextMeshPro** is installed. Close the PUN wizard or type anything in it.
 2. **Install Photon VR Plus** (pick one, not both):
    - **Git URL (UPM):** Window > Package Manager > **+** > *Add package from git URL…* and paste
-     `https://github.com/whosquiick/Photon-VR-Plus.git#v1.3.0` (drop `#v1.3.0` to follow the latest `main`).
-   - **UPM zip:** unzip `PhotonVRPlus-1.3.0-UPM.zip`, then Package Manager > **+** > *Add package from disk…* >
+     `https://github.com/whosquiick/Photon-VR-Plus.git#v1.4.0` (drop `#v1.4.0` to follow the latest `main`).
+   - **UPM zip:** unzip `PhotonVRPlus-1.4.0-UPM.zip`, then Package Manager > **+** > *Add package from disk…* >
      `com.photonvrplus.core/package.json`.
-   - **.unitypackage:** Assets > Import Package > Custom Package… > `PhotonVRPlus-1.3.0.unitypackage`. Everything goes
+   - **.unitypackage:** Assets > Import Package > Custom Package… > `PhotonVRPlus-1.4.0.unitypackage`. Everything goes
      into `Assets/PhotonVR`.
 3. Open your scene with your XR rig (camera tagged **MainCamera**).
 4. Click **Tools > PhotonVR > Setup Scene**. It adds the manager, voice and player spawner, creates
@@ -370,6 +370,74 @@ PhotonVRMatchmaking.MaxPlayersCap = 16;
 Add `PhotonVRDebugOverlay` to any object (F3 toggles). It shows state, region, ping, send rates, the room, every player
 with master / spectator / muted flags and violation count, and how many views you own. Assign `WorldText` for VR.
 
+## New in 1.4.0
+
+Every feature below has a toggle on the PhotonVRManager (or the PlayFab manager) and works with 1.3.0 players in
+the same room. Old clients simply ignore the new data.
+
+### Hand rotation
+`PhotonVRPlayer` > **Hand Rotation**: `FixHandRotation` (on), `LeftHandRotationOffset` / `RightHandRotationOffset`
+(0,0,0). The offsets are local rotations in degrees added on top of the controller rotation, for your own hands and
+for everyone else's. Only the raw controller rotation is sent, so the offset is purely visual. The default hand
+models are already turned 90 degrees in the prefab (that's the original PhotonVR fix), so leave the offsets at 0
+unless custom hands look wrong. Tweak them in Play mode, then copy the values into the prefab.
+
+### Cosmetics
+- Slots: `Head`, `Face`, `Body`, `LeftHand`, `RightHand` and new `Badge` (`Body/BadgeCosmetics` on the default prefab).
+- Each slot on `PhotonVRPlayer` can now also have an **Items** list that maps an ID to any GameObject on the player.
+  Children of the slot's Object are still found by name, like before.
+- `PhotonVRManager.SetCosmetic("Badge", "Gold")` syncs through the player's custom properties, so late joiners get it
+  without anything extra.
+- **Validate Cosmetics** (on): cosmetics from other players are only applied when the slot exists and the ID is in
+  its Items, its children or the cosmetic registry. Unknown IDs, IDs over 64 characters and more than 32 slots are
+  ignored.
+- PlayFab: **Only Owned Cosmetics** on the PlayFab manager (off) loads the inventory and turns on
+  `RequireOwnedCosmetics`, so players can only wear what they own. This is checked on the wearer's side. Other
+  clients can't see someone else's PlayFab inventory, so a modded client can still send anything that's valid for the
+  prefab. Use a CloudScript check if that matters for paid items.
+
+### Rooms and codes
+```cs
+string code = PhotonVRManager.GenerateRoomCode();   // e.g. "K7MQ2X", length = Room Code Length
+PhotonVRManager.JoinOrCreateRoom(code);              // private room, created when empty
+PhotonVRManager.JoinPrivateRoom("abc12");            // same thing, joins "ABC12"
+PhotonVRManager.JoinRoomByCode("ABC12");             // fails instead of creating
+PhotonVRManager.Manager.MaxPlayers = 10;             // = Default Room Limit
+PhotonVRManager.Manager.Gamemode = "Infection";      // = Default Queue
+```
+- **Clean Room Codes** (on): codes are uppercased, everything except A-Z and 0-9 is dropped, and they're cut to 12
+  characters. Turn it off if players must be able to join private rooms made by 1.3.0 clients with lowercase codes.
+- **Room Code Length** (6): length of generated codes.
+- Private rooms are invisible (`IsVisible = false`), so random matchmaking never puts anyone in one. Public rooms made
+  by 1.4.0 are named `pub-XXXXXXXX`, which a cleaned code can never match. If a code happens to match a public room
+  made by an older client, you leave it again and `RoomCodeRejected` fires.
+- `CurrentMaxPlayers`, `InPrivateRoom` and `CurrentQueue` describe the room you're in.
+
+### Moderation
+- Local mute: `PhotonVRMuteList.SetMuted(player, true)` or `playerVoice.LocallyMuted = true` mutes their Speaker for
+  you only and is saved by UserId.
+- Kick: `PhotonVRModeration.Kick(player, "reason")`, master client only.
+  - **Kick With Close Connection** (on): PUN's `CloseConnection` is sent too (see the Security table).
+  - **Ban Kicked From Room** (on): the UserId goes into the `pvr_bans` room property. The master kicks them again if
+    they rejoin and a banned client leaves by itself on join. Only ban lists written by the trusted master count; if
+    anyone else edits it, the master puts its own list back and reports them. Needs **Publish User Ids** (on by default).
+- Report: `PhotonVRModeration.Report(player, "reason")` raises `PhotonVRModeration.PlayerReported` and the manager's
+  **On Player Reported** UnityEvent. One report per player every 30 seconds. **Allow Reports** (on) turns it off.
+  - PlayFab: **Send Reports To PlayFab** on the PlayFab manager (off). When the reported player's UserId is a PlayFab
+    ID (it is with Photon custom auth through PlayFab), it calls `ReportPlayer`. Otherwise it writes a
+    `player_reported` player event with the UserId, name, reason and room.
+
+### Removed or simplified in 1.4.0
+Nothing was hard-deleted that a scene or script could use. These are marked `[Obsolete]` and still work:
+- `PhotonVRManager.CreateRoomCode()`: numeric codes are easy to guess. Use `GenerateRoomCode()`.
+- `PhotonVRSecurity.ReportPlayer()`: use `PhotonVRModeration.Report()` (the old one calls it).
+- `PhotonVRPlayFabManager.HideCoinsInMemory`: now does nothing. Masking the coin count in memory didn't protect
+  anything because the real balance is on PlayFab.
+- `Playfablogin`: kept for old tutorial scenes. Use `PhotonVRPlayFabManager`.
+
+`PhotonVRPlayerVoice.LocallyMuted` now goes through the saved mute list. It used to change the AudioSource directly,
+so the mute was never saved and the mute list could undo it.
+
 ## Security
 
 PUN has no server-side game logic: the Photon Cloud relays messages, and the client that is master is just another
@@ -381,7 +449,7 @@ Call `PhotonVRSecurity.Initialize()` yourself only if you don't use `PhotonVRMan
 | Threat | What Photon VR Plus does |
 |---|---|
 | Making yourself master (`SetMasterClient`) | Every client tracks the *legitimate* master. A switch is accepted only when the old master left, or the legitimate master announced a handoff, or your `PhotonVRAuthority` approves it. Otherwise it is logged as a violation, the previous master takes the role back and kicks the hijacker. `FromMaster` RPC checks and kicks only trust the legitimate master. |
-| Kicking / disconnecting others | PUN's `CloseConnection` is disabled (`EnableCloseConnection = false`). Kicks go through `PhotonVRModeration.Kick`, which only the legitimate master can send and every client checks (sender is stamped by the Photon server) and `PhotonVRAuthority.ValidateKick` can veto. Bad attempts are reported. |
+| Kicking / disconnecting others | Kicks go through `PhotonVRModeration.Kick`, which only the legitimate master can send and every client checks (sender is stamped by the Photon server) and `PhotonVRAuthority.ValidateKick` can veto. With **Kick With Close Connection** on, PUN's `CloseConnection` is sent as well, but clients only turn `EnableCloseConnection` on while the current master is the trusted one, so a hijacker can't use it. Bad attempts are reported. |
 | Renaming others / changing their cosmetics | Every player sets their own name (`NickName`) and cosmetics on their own Photon actor; the master client is never involved, so it keeps working when the master leaves. Other players read them from a profile event the **server stamps with the real sender**. Photon also stamps who wrote a property change; if someone else writes to yours, your client puts them back and reports the writer as `PropertyTamper`. |
 | Wearing cosmetics you don't own | Optional (`RequireOwnedCosmetics`): unowned cosmetics can't be equipped and are never sent. See [Names and cosmetic ownership](#names-and-cosmetic-ownership). |
 | Joining as someone else | Rooms publish UserIds; the master rejects duplicate UserIds, banned UserIds and anything your `PhotonVRAuthority.ValidateIdentity` rejects. With PlayFab custom auth, the UserId is the verified PlayFabId. |
@@ -400,7 +468,7 @@ class MyAuthority : PhotonVRAuthority
 PhotonVRSecurity.Authority = new MyAuthority();
 PhotonVRSecurity.KickAfterViolations = 5;                  // master auto-kicks repeat offenders (0 = off)
 PhotonVRSecurity.ViolationDetected += v => Debug.LogWarning(v);
-PhotonVRSecurity.ReportPlayer(player, "harassment");       // your report button
+PhotonVRModeration.Report(player, "harassment");           // your report button
 PhotonVRModeration.Ban(player, "cheating");                // session ban by UserId, enforced by the master
 ```
 

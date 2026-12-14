@@ -16,6 +16,8 @@ namespace Photon.VR
     {
         /// <summary>Upper bound for any room size requested through PhotonVR.</summary>
         public static int MaxPlayersCap = 20;
+        /// <summary>Longest room code accepted.</summary>
+        public const int MaxCodeLength = 12;
         /// <summary>Extra seats added to private rooms for spectators (they do not count as players).</summary>
         public static int SpectatorSlots = 0;
 
@@ -28,6 +30,7 @@ namespace Photon.VR
         /// <summary>A random, filter-approved room code such as "K7MQ2X".</summary>
         public static string GenerateCode(int length = 6)
         {
+            length = UnityEngine.Mathf.Clamp(length, 4, MaxCodeLength);
             for (int attempt = 0; attempt < 50; attempt++)
             {
                 var sb = new StringBuilder(length);
@@ -61,7 +64,21 @@ namespace Photon.VR
         /// <summary>Joins a public room in a queue (same as PhotonVRManager.JoinRandomRoom, with the cap applied).</summary>
         public static void JoinPublic(string queue, int maxPlayers) => PhotonVRManager.JoinRandomRoom(queue, ClampPlayers(maxPlayers));
 
-        public static string NormalizeCode(string code) => (code ?? string.Empty).Trim().ToUpperInvariant();
+        public static string NormalizeCode(string code) =>
+            PhotonVRManager.Manager == null || PhotonVRManager.Manager.CleanRoomCodes ? SanitizeCode(code) : (code ?? string.Empty).Trim().ToUpperInvariant();
+
+        /// <summary>Uppercase, letters and digits only, at most <see cref="MaxCodeLength"/> characters. "" when nothing is left.</summary>
+        public static string SanitizeCode(string code)
+        {
+            if (string.IsNullOrEmpty(code)) return string.Empty;
+            var sb = new StringBuilder(MaxCodeLength);
+            foreach (char c in code.ToUpperInvariant())
+            {
+                if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) sb.Append(c);
+                if (sb.Length == MaxCodeLength) break;
+            }
+            return sb.ToString();
+        }
 
         /// <summary>Connects to the region with the best ping on the next connect (and reconnects now if connected).</summary>
         public static void UseBestRegion() => SwitchRegion("best");

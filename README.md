@@ -7,6 +7,10 @@ You get networking with smooth head/hand sync, Photon Voice (push-to-talk, mute 
 slots, grabbable objects, nameplates, room codes, spectators, master-client checks, a name filter, saving, an optional
 PlayFab manager and encrypted App IDs.
 
+New in 1.4.0: per-hand rotation offsets, a Badge cosmetic slot and cosmetic validation, cleaner room codes
+(`JoinOrCreateRoom`, `GenerateRoomCode`), kicks that keep the player out of that room, and player reports (with
+optional PlayFab forwarding). Each one has its own toggle on the manager.
+
 ## Requirements
 - Unity 2020.3 or newer (Unity 6 works)
 - [Photon Voice 2](https://assetstore.unity.com/packages/tools/audio/photon-voice-2-130518) (includes PUN 2)
@@ -16,9 +20,9 @@ PlayFab manager and encrypted App IDs.
 
 ## Install
 Pick **one** of these. Don't mix them, or Unity sees the same files twice and imports nothing.
-- **Git URL:** Package Manager > **+** > *Add package from git URL* > `https://github.com/whosquiick/Photon-VR-Plus.git#v1.3.0`
-- **UPM zip:** unzip `PhotonVRPlus-1.3.0-UPM.zip`, then *Add package from disk* > `com.photonvrplus.core/package.json`
-- **.unitypackage:** Assets > Import Package > Custom Package > `PhotonVRPlus-1.3.0.unitypackage` (goes into `Assets/PhotonVR`)
+- **Git URL:** Package Manager > **+** > *Add package from git URL* > `https://github.com/whosquiick/Photon-VR-Plus.git#v1.4.0`
+- **UPM zip:** unzip `PhotonVRPlus-1.4.0-UPM.zip`, then *Add package from disk* > `com.photonvrplus.core/package.json`
+- **.unitypackage:** Assets > Import Package > Custom Package > `PhotonVRPlus-1.4.0.unitypackage` (goes into `Assets/PhotonVR`)
 
 **Updating:** import the new .unitypackage over the old one (changed files show up ticked), or bump the version in
 Package Manager. Your scenes and settings are kept.

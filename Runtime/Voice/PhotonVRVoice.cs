@@ -241,31 +241,23 @@ namespace Photon.VR
         {
             // Only PUN-linked clients (they follow the PUN room). Their type names differ by Voice version.
             foreach (VoiceConnection vc in PhotonVRFind.All<VoiceConnection>())
-            {
-                string typeName = vc.GetType().Name;
-                if (typeName == "PunVoiceClient" || typeName == "PhotonVoiceNetwork")
-                    return vc;
-            }
+                for (Type t = vc.GetType(); t != null && t != typeof(VoiceConnection); t = t.BaseType)
+                    if (t.Name == "PunVoiceClient" || t.Name == "PhotonVoiceNetwork")
+                        return vc;
             return null;
         }
 
         private static VoiceConnection AddPunVoiceClient(GameObject go)
         {
-            // Voice 2.5x+ calls it PunVoiceClient; older Voice 2 calls it PhotonVoiceNetwork.
-            // Look it up by name so this compiles against either version.
-            string[] candidates =
-            {
-                "Photon.Voice.PUN.PunVoiceClient, PhotonVoice.PUN",
-                "Photon.Voice.PUN.PhotonVoiceNetwork, PhotonVoice.PUN",
-                "Photon.Voice.PUN.PunVoiceClient, Assembly-CSharp",
-                "Photon.Voice.PUN.PhotonVoiceNetwork, Assembly-CSharp",
-            };
-            foreach (string name in candidates)
-            {
-                Type t = Type.GetType(name, false);
-                if (t != null && typeof(VoiceConnection).IsAssignableFrom(t))
-                    return (VoiceConnection)go.AddComponent(t);
-            }
+            // Voice 2.5x+ calls it PunVoiceClient; older Voice 2 calls it PhotonVoiceNetwork. Look it up by name in
+            // every loaded assembly so it works whatever asmdef or package Voice was installed with.
+            foreach (string name in new[] { "Photon.Voice.PUN.PunVoiceClient", "Photon.Voice.PUN.PhotonVoiceNetwork" })
+                foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    Type t = asm.GetType(name, false);
+                    if (t != null && typeof(VoiceConnection).IsAssignableFrom(t) && !t.IsAbstract)
+                        return (VoiceConnection)go.AddComponent(t);
+                }
             return null;
         }
     }

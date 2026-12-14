@@ -282,13 +282,18 @@ namespace Photon.VR.Player
             if (!string.IsNullOrEmpty(colourJson))
                 ApplyColour(ParseColour(colourJson));
 
-            // Cosmetics
+            // Cosmetics. Anyone can write these properties, so with ValidateCosmetics on, IDs this prefab doesn't
+            // know are skipped instead of applied.
             if (cosmetics != null)
             {
+                bool validate = PhotonVRManager.Manager == null || PhotonVRManager.Manager.ValidateCosmetics;
+                int applied = 0;
                 foreach (KeyValuePair<string, string> cosmetic in cosmetics)
                 {
-                    appliedCosmetics[cosmetic.Key] = cosmetic.Value;
                     CosmeticSlot slot = GetSlot(cosmetic.Key);
+                    if (validate && (slot == null || !slot.Has(cosmetic.Value) || ++applied > MaxCosmeticSlots))
+                        continue;
+                    appliedCosmetics[cosmetic.Key] = cosmetic.Value;
                     if (slot != null)
                         slot.Equip(cosmetic.Value);
                 }
@@ -315,6 +320,8 @@ namespace Photon.VR.Player
                     renderer.material.color = colour;
         }
 
+        private const int MaxCosmeticSlots = 32;
+
         /// <summary>Finds a cosmetic slot by name (null if this prefab has no such slot).</summary>
         public CosmeticSlot GetSlot(string slotName)
         {
@@ -335,6 +342,8 @@ namespace Photon.VR.Player
         {
             public string SlotName;
             public Transform Object;
+            [Tooltip("Optional: cosmetic IDs mapped to objects anywhere on the player. Children of Object are picked up by name too.")]
+            public List<CosmeticItem> Items = new List<CosmeticItem>();
 
             /// <summary>Enables the cosmetic <paramref name="cosmeticId"/> and disables all others ("" clears the slot).
             /// IDs registered in <see cref="PhotonVRCosmeticRegistry"/> are spawned into the slot first.</summary>
@@ -342,10 +351,45 @@ namespace Photon.VR.Player
             {
                 PhotonVRCosmeticRegistry.EnsureLoaded(Object, SlotName, cosmeticId);
                 PhotonVRCosmeticUtility.Equip(Object, cosmeticId);
+                if (Items == null) return;
+                foreach (CosmeticItem item in Items)
+                    if (item != null && item.Object != null)
+                    {
+                        bool on = !string.IsNullOrEmpty(cosmeticId) && item.Id == cosmeticId;
+                        if (item.Object.activeSelf != on) item.Object.SetActive(on);
+                    }
+            }
+
+            /// <summary>True when this slot can show <paramref name="cosmeticId"/> ("" always works, it clears the slot).</summary>
+            public bool Has(string cosmeticId)
+            {
+                if (string.IsNullOrEmpty(cosmeticId)) return true;
+                if (cosmeticId.Length > 64) return false;
+                if (Items != null)
+                    foreach (CosmeticItem item in Items)
+                        if (item != null && item.Id == cosmeticId) return true;
+                if (Object != null)
+                    foreach (Transform t in Object)
+                        if (PhotonVRCosmeticUtility.Matches(t, cosmeticId)) return true;
+                return PhotonVRCosmeticRegistry.TryGet(SlotName, cosmeticId, out _);
             }
 
             /// <summary>IDs of every cosmetic available in this slot.</summary>
-            public List<string> GetAvailableCosmetics() => PhotonVRCosmeticUtility.GetAvailable(Object);
+            public List<string> GetAvailableCosmetics()
+            {
+                List<string> ids = PhotonVRCosmeticUtility.GetAvailable(Object);
+                if (Items != null)
+                    foreach (CosmeticItem item in Items)
+                        if (item != null && !string.IsNullOrEmpty(item.Id) && !ids.Contains(item.Id)) ids.Add(item.Id);
+                return ids;
+            }
+        }
+
+        [Serializable]
+        public class CosmeticItem
+        {
+            public string Id;
+            public GameObject Object;
         }
     }
 }

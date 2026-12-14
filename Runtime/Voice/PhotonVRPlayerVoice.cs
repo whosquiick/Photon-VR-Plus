@@ -46,11 +46,11 @@ namespace Photon.VR
             set { if (Source != null) Source.volume = Mathf.Clamp01(value); }
         }
 
-        /// <summary>Mutes this player for you only (e.g. a "mute player" button on the scoreboard).</summary>
+        /// <summary>Mutes this player for you only (e.g. a "mute player" button on the scoreboard). Saved by UserId.</summary>
         public bool LocallyMuted
         {
-            get => Source != null && Source.mute;
-            set { if (Source != null) Source.mute = value; }
+            get => photonView != null && PhotonVRMuteList.IsMuted(photonView.Owner);
+            set { if (photonView != null) PhotonVRMuteList.SetMuted(photonView.Owner, value); }
         }
 
         private void Awake() => Setup();

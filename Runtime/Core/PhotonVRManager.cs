@@ -120,6 +120,24 @@ namespace Photon.VR
         [Tooltip("Cosmetic IDs every player owns, e.g. free or default items.")]
         public List<string> OwnedCosmetics = new List<string>();
 
+        [Header("Rooms")]
+        [Tooltip("Uppercase room codes and drop anything that isn't A-Z or 0-9, so 'abc 12' and 'ABC12' are the same room.")]
+        public bool CleanRoomCodes = true;
+        [Tooltip("Length of the codes made by GenerateRoomCode.")]
+        [Range(4, 12)] public int RoomCodeLength = 6;
+
+        [Header("Cosmetic sync")]
+        [Tooltip("Ignore cosmetics from other players that aren't set up on the player prefab or in the cosmetic registry.")]
+        public bool ValidateCosmetics = true;
+
+        [Header("Moderation")]
+        [Tooltip("Kicks also use PUN's CloseConnection. Clients only accept it while the master client is the trusted one.")]
+        public bool KickWithCloseConnection = true;
+        [Tooltip("Players the master kicks can't rejoin the same room (room ban list by UserId).")]
+        public bool BanKickedFromRoom = true;
+        [Tooltip("Let players report others with PhotonVRModeration.Report. Fires On Player Reported.")]
+        public bool AllowReports = true;
+
         [Header("Other")]
         // This should always be true
         [Tooltip("Connect as soon as the game starts.")]
@@ -138,6 +156,8 @@ namespace Photon.VR
         public UnityEvent OnLeftRoomEvent = new UnityEvent();
         /// <summary>Invoked after disconnecting.</summary>
         public UnityEvent OnDisconnectedEvent = new UnityEvent();
+        /// <summary>Invoked when the local player reports someone (player, reason).</summary>
+        public PhotonVRReportEvent OnPlayerReported = new PhotonVRReportEvent();
 
         /// <summary>The local networked player object (set when it spawns, cleared when you leave).</summary>
         [NonSerialized]
@@ -383,6 +403,9 @@ namespace Photon.VR
             LocalPlayerSpawned?.Invoke(player);
         }
     }
+
+    [Serializable]
+    public class PhotonVRReportEvent : UnityEvent<Photon.Realtime.Player, string> { }
 
     /// <summary>Send / serialization rates for one platform (0 = keep the manager value).</summary>
     [Serializable]

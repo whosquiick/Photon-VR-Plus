@@ -22,6 +22,8 @@ namespace Photon.VR
 
         /// <summary>Room custom property (lobby-visible): matchmaking queue.</summary>
         public const string Queue = "queue";
+        /// <summary>Room custom property: UserIds the master kicked from this room (string[]).</summary>
+        public const string RoomBans = "pvr_bans";
         /// <summary>Room custom property (lobby-visible): <c>Application.version</c>.</summary>
         public const string Version = "version";
 

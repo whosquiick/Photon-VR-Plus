@@ -5,6 +5,7 @@ using Photon.VR.PlayFab;
 /// Same fields and <c>instance</c> as the common gorilla-tag Playfablogin script, so scenes and scripts written for it
 /// keep working. It is a <see cref="PhotonVRPlayFabManager"/>; new projects can use that directly.
 /// </summary>
+[System.Obsolete("Kept for old tutorial scenes. Use PhotonVRPlayFabManager in new projects.")]
 public class Playfablogin : PhotonVRPlayFabManager
 {
     public static Playfablogin instance;

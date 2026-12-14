@@ -71,6 +71,7 @@ namespace Photon.VR
         /// </summary>
         public static void _JoinPrivateRoom(string RoomId, int MaxPlayers)
         {
+            RoomId = CleanCode(RoomId);
             if (string.IsNullOrEmpty(RoomId))
             {
                 PhotonVRLog.Warn("JoinPrivateRoom called with an empty room code");
@@ -91,6 +92,7 @@ namespace Photon.VR
         /// <summary>Joins an existing room by its code; fails (OnJoinRoomFailed) instead of creating it.</summary>
         public static void JoinRoomByCode(string RoomId)
         {
+            RoomId = CleanCode(RoomId);
             if (string.IsNullOrEmpty(RoomId) || !EnsureManager("JoinRoomByCode")) return;
             if (!PhotonVRWordFilter.Default.IsRoomCodeAllowed(RoomId))
             {
@@ -106,6 +108,38 @@ namespace Photon.VR
                 PhotonNetwork.JoinRoom(RoomId);
             });
         }
+
+        /// <summary>Joins the private room with this code, creating it when nobody is in it yet.</summary>
+        public static void JoinOrCreateRoom(string code) => JoinPrivateRoom(code);
+
+        /// <summary>Joins the private room with this code, creating it with room for <paramref name="maxPlayers"/>.</summary>
+        public static void JoinOrCreateRoom(string code, int maxPlayers) => JoinPrivateRoom(code, maxPlayers);
+
+        /// <summary>A random private room code (A-Z / 2-9, <see cref="RoomCodeLength"/> long, passed by the word filter).</summary>
+        public static string GenerateRoomCode() => PhotonVRMatchmaking.GenerateCode(Manager != null ? Manager.RoomCodeLength : 6);
+
+        private static string CleanCode(string code) =>
+            Manager == null || Manager.CleanRoomCodes ? PhotonVRMatchmaking.SanitizeCode(code) : code?.Trim();
+
+        /// <summary>Room size used by the default queue and private rooms. Same value as Default Room Limit.</summary>
+        public int MaxPlayers
+        {
+            get => DefaultRoomLimit;
+            set => DefaultRoomLimit = PhotonVRMatchmaking.ClampPlayers(value);
+        }
+
+        /// <summary>The gamemode / queue joined by default. Same value as Default Queue.</summary>
+        public string Gamemode
+        {
+            get => DefaultQueue;
+            set => DefaultQueue = string.IsNullOrEmpty(value) ? "Default" : value;
+        }
+
+        /// <summary>Max players of the current room, or 0.</summary>
+        public static int CurrentMaxPlayers => PhotonNetwork.InRoom ? PhotonNetwork.CurrentRoom.MaxPlayers : 0;
+
+        /// <summary>True when the current room is a private (code) room.</summary>
+        public static bool InPrivateRoom => PhotonNetwork.InRoom && !PhotonNetwork.CurrentRoom.IsVisible;
 
         /// <summary>Leaves the current room and goes back to the master server (stays connected).</summary>
         public static void LeaveRoom()
@@ -126,7 +160,8 @@ namespace Photon.VR
         public static string CurrentQueue =>
             PhotonNetwork.InRoom && PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(PhotonVRKeys.Queue, out object q) ? q as string : null;
 
-        /// <summary>Generates a random room code</summary>
+        /// <summary>Generates a random numeric room code (the original PhotonVR format).</summary>
+        [Obsolete("Use PhotonVRManager.GenerateRoomCode(). Numeric codes are easy to guess.")]
         public string CreateRoomCode()
         {
             // Same format as the original (a number below 99999), skipping codes the word filter rejects.
@@ -241,7 +276,8 @@ namespace Photon.VR
         {
             PhotonVRLog.Info("Failed to join room - creating a new one");
 
-            string roomCode = CreateRoomCode();
+            // The dash keeps public room names apart from private codes, which are only letters and digits.
+            string roomCode = "pub-" + PhotonVRMatchmaking.GenerateCode(8);
             PhotonVRLog.Info($"Joining {roomCode}");
             PhotonNetwork.CreateRoom(roomCode, options, null, null);
         }
@@ -249,6 +285,15 @@ namespace Photon.VR
         public override void OnJoinedRoom()
         {
             Room room = PhotonNetwork.CurrentRoom;
+            // A code that matches a public room made by an older client: don't sit in someone's public lobby.
+            if (room != null && lastRequestType == RoomRequestType.Private && room.IsVisible)
+            {
+                PhotonVRLog.Warn($"Room code {room.Name} is taken by a public room. Try another code.");
+                RoomCodeRejected?.Invoke(room.Name);
+                lastRequestType = RoomRequestType.None;
+                PhotonNetwork.LeaveRoom(false);
+                return;
+            }
             if (room != null)
                 PhotonVRLog.Info($"Joined room {room.Name} ({room.PlayerCount}/{room.MaxPlayers})");
             SetState(ConnectionState.InRoom);

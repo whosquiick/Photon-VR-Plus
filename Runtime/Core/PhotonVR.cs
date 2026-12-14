@@ -46,6 +46,8 @@ namespace Photon.VR
 
         /// <summary>Makes a private room with a random code and returns the code.</summary>
         public static string CreatePrivateRoom(int maxPlayers = 10) => PhotonVRMatchmaking.CreatePrivateRoom(maxPlayers);
+        public static void JoinOrCreateRoom(string code) => PhotonVRManager.JoinOrCreateRoom(code);
+        public static string GenerateRoomCode() => PhotonVRManager.GenerateRoomCode();
 
         public static void LeaveRoom() => PhotonVRManager.LeaveRoom();
 
@@ -82,6 +84,7 @@ namespace Photon.VR
         // Moderation (master client only)
 
         public static bool Kick(Photon.Realtime.Player player, string reason = "Kicked") => PhotonVRModeration.Kick(player, reason);
+        public static bool Report(Photon.Realtime.Player player, string reason) => PhotonVRModeration.Report(player, reason);
 
         // Events (the same events as on PhotonVRManager, just easier to find)
 

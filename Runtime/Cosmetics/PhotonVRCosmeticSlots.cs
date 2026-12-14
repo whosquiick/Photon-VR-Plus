@@ -16,9 +16,11 @@ namespace Photon.VR
         public const string LeftHand = "LeftHand";
         /// <summary>Right hand items. Container: RightHand/RightHandCosmetics.</summary>
         public const string RightHand = "RightHand";
+        /// <summary>Badges and pins. Container: Body/BadgeCosmetics (not in the default prefab, add it if you want it).</summary>
+        public const string Badge = "Badge";
 
         /// <summary>All default slots, in prefab order.</summary>
-        public static readonly string[] All = { Head, Face, Body, LeftHand, RightHand };
+        public static readonly string[] All = { Head, Face, Body, LeftHand, RightHand, Badge };
 
         /// <summary>Name of the container object for a slot (e.g. "Head" to "HeadCosmetics").</summary>
         public static string ContainerName(string slot) => slot + "Cosmetics";

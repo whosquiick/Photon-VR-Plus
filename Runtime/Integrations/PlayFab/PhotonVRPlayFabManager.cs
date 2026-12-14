@@ -49,7 +49,7 @@ namespace Photon.VR.PlayFab
         public TextMeshPro currencyText;
         [Tooltip("Balance from the last refresh. Stays 0 with Hide Coins In Memory on; read Coins instead.")]
         public int coins;
-        [Tooltip("Keep the balance masked in memory so memory scanners don't find it. The real balance is on PlayFab either way.")]
+        [HideInInspector, Obsolete("Does nothing since 1.4.0. The balance lives on PlayFab, masking it locally didn't stop anyone.")]
         public bool HideCoinsInMemory = false;
 
         [Header("BANNED")]
@@ -103,7 +103,6 @@ namespace Photon.VR.PlayFab
         }
 
         private PhotonVRIdVault vault;
-        private int coinsMasked, coinsKey;
         private int loginAttempts;
 
         /// <summary>The Title ID (decrypted on demand). Setting it re-encrypts.</summary>
@@ -117,8 +116,8 @@ namespace Photon.VR.PlayFab
             }
         }
 
-        /// <summary>Balance of <see cref="CurrencyCode"/> (works with Hide Coins In Memory too).</summary>
-        public int Coins => HideCoinsInMemory ? coinsMasked ^ coinsKey : coins;
+        /// <summary>Balance of <see cref="CurrencyCode"/>.</summary>
+        public int Coins => coins;
 
 #if UNITY_EDITOR
         private void OnValidate()
@@ -298,7 +297,7 @@ namespace Photon.VR.PlayFab
                 if (result.VirtualCurrency != null)
                     foreach (var kv in result.VirtualCurrency) currency[kv.Key] = kv.Value;
 
-                if (Instance != null && Instance.LoadOwnedCosmetics) Instance.ApplyOwnedCosmetics();
+                if (Instance != null && Instance.LoadsCosmetics) Instance.ApplyOwnedCosmetics();
                 done?.Invoke();
                 InventoryChanged?.Invoke();
             }, e => ReportError("Inventory not loaded", e));
@@ -313,13 +312,7 @@ namespace Photon.VR.PlayFab
                 if (go != null) go.SetActive(!OwnsItem(go.name));
 
             int balance = GetBalance(CurrencyCode);
-            if (HideCoinsInMemory)
-            {
-                coinsKey = UnityEngine.Random.Range(int.MinValue, int.MaxValue);
-                coinsMasked = balance ^ coinsKey;
-                coins = 0;
-            }
-            else coins = balance;
+            coins = balance;
             if (currencyText != null) currencyText.text = $"You have {balance} {CurrencyName}";
         }
 

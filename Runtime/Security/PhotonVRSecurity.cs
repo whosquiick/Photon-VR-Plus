@@ -81,7 +81,7 @@ namespace Photon.VR
             if (callbacks != null) return;
             callbacks = new SecurityCallbacks();
             PhotonNetwork.AddCallbackTarget(callbacks);
-            // PUN's own CloseConnection is off by default; keep it that way so only our validated kick works.
+            // Off until we're in a room with a trusted master (see PhotonVRModeration.RefreshCloseConnection).
             PhotonNetwork.EnableCloseConnection = false;
         }
 
@@ -113,7 +113,12 @@ namespace Photon.VR
         }
 
         /// <summary>Lets players report someone; goes to <see cref="ViolationDetected"/> / your Authority.</summary>
-        public static void ReportPlayer(Photon.Realtime.Player player, string reason) => Report(player, PhotonVRViolationType.Reported, reason);
+        [Obsolete("Use PhotonVRModeration.Report. This still works and calls it.")]
+        public static void ReportPlayer(Photon.Realtime.Player player, string reason)
+        {
+            Report(player, PhotonVRViolationType.Reported, reason);
+            PhotonVRModeration.Report(player, reason);
+        }
 
         /// <summary>Per-actor rate limit shared by the security layer. Reports when exceeded.</summary>
         public static bool CheckRate(Photon.Realtime.Player sender, string key, float perSecond, float burst)
@@ -152,7 +157,10 @@ namespace Photon.VR
                     case ProfileEvent: PhotonVRProfiles.HandleEvent(e); break;
                     case MasterHandoffEvent: PhotonVRMasterClient.HandleHandoffEvent(e); break;
                     case KickEvent: PhotonVRModeration.HandleKickEvent(e); break;
-                    case EventCode.PropertiesChanged: PhotonVRProfiles.HandlePropertiesChanged(e); break;
+                    case EventCode.PropertiesChanged:
+                        PhotonVRProfiles.HandlePropertiesChanged(e);
+                        PhotonVRModeration.HandlePropertiesChanged(e);
+                        break;
                 }
             }
 
@@ -161,6 +169,7 @@ namespace Photon.VR
                 ResetRoom();
                 PhotonVRMasterClient.OnJoinedRoom();
                 PhotonVRProfiles.OnJoinedRoom();
+                PhotonVRModeration.OnJoinedRoom();
             }
 
             public void OnLeftRoom()
@@ -168,6 +177,7 @@ namespace Photon.VR
                 ResetRoom();
                 PhotonVRMasterClient.OnLeftRoom();
                 PhotonVRProfiles.Clear();
+                PhotonVRModeration.OnLeftRoom();
             }
 
             public void OnPlayerEnteredRoom(Photon.Realtime.Player newPlayer) => PhotonVRModeration.OnPlayerEnteredRoom(newPlayer);
@@ -187,6 +197,7 @@ namespace Photon.VR
             {
                 PhotonVRMasterClient.OnMasterClientSwitched(newMasterClient);
                 PhotonVRProfiles.OnMasterClientSwitched();
+                PhotonVRModeration.RefreshCloseConnection();
             }
 
             public void OnFriendListUpdate(List<FriendInfo> friendList) { }

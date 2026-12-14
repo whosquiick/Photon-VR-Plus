@@ -691,6 +691,8 @@ MonoBehaviour:
     Object: {fileID: 7910137498194017359}
   - SlotName: RightHand
     Object: {fileID: 5897067227479209265}
+  - SlotName: Badge
+    Object: {fileID: 4417702893650127732}
   NameText: {fileID: 1060129648280679432}
   HideLocalPlayer: 0
   SmoothSync: 1
@@ -832,6 +834,7 @@ Transform:
   m_Children:
   - {fileID: 5900062471140821364}
   - {fileID: 7856659514856215809}
+  - {fileID: 4417702893650127732}
   m_Father: {fileID: 5550819733793230863}
   m_RootOrder: 2
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -1095,6 +1098,36 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!1 &4417702893650127731
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4417702893650127732}
+  m_Layer: 0
+  m_Name: BadgeCosmetics
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4417702893650127732
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4417702893650127731}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.08, y: 0.12, z: 0.14}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 5062317285965503532}
+  m_RootOrder: 2
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &7856659514856215809
 Transform:
   m_ObjectHideFlags: 0

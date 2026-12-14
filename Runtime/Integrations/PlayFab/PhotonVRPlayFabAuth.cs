@@ -33,6 +33,10 @@ namespace Photon.VR.PlayFab
         public bool LoadOwnedCosmetics = false;
         [Tooltip("Prefix on PlayFab ItemIds, e.g. \"cosmetic_\" makes item \"cosmetic_VRTopHat\" own cosmetic \"VRTopHat\". Empty = ItemId is the cosmetic ID.")]
         public string CosmeticItemPrefix = "";
+        [Tooltip("Only let the player wear cosmetics in their PlayFab inventory (loads it and turns on Require Owned Cosmetics).")]
+        public bool OnlyOwnedCosmetics = false;
+        [Tooltip("Forward PhotonVRModeration.Report to PlayFab (ReportPlayer, or a player_reported event when the UserId isn't a PlayFab ID).")]
+        public bool SendReportsToPlayFab = false;
 
         public static string PlayFabId { get; private set; }
         public static bool LoggedIn => !string.IsNullOrEmpty(PlayFabId) && PlayFabClientAPI.IsClientLoggedIn();
@@ -54,17 +58,22 @@ namespace Photon.VR.PlayFab
         protected virtual void OnEnable()
         {
             if (SyncDisplayName) PhotonVRManager.UsernameChanged += PushDisplayName;
-            if (LoadOwnedCosmetics) PhotonVRManager.ConnectedToMaster += LoadOwnedCosmeticsIfNeeded;
+            if (LoadsCosmetics) PhotonVRManager.ConnectedToMaster += LoadOwnedCosmeticsIfNeeded;
+            if (SendReportsToPlayFab) PhotonVRModeration.PlayerReported += SendReport;
         }
+
+        internal bool LoadsCosmetics => LoadOwnedCosmetics || OnlyOwnedCosmetics;
 
         protected virtual void OnDisable()
         {
             PhotonVRManager.UsernameChanged -= PushDisplayName;
             PhotonVRManager.ConnectedToMaster -= LoadOwnedCosmeticsIfNeeded;
+            PhotonVRModeration.PlayerReported -= SendReport;
         }
 
         protected virtual void Start()
         {
+            if (OnlyOwnedCosmetics && PhotonVRManager.Manager != null) PhotonVRManager.Manager.RequireOwnedCosmetics = true;
             if (!LoginOnStart) return;
             if (Mode == LoginMode.CustomId && !string.IsNullOrEmpty(CustomId)) LoginWithCustomId(CustomId);
             else LoginWithDeviceId();
@@ -127,7 +136,7 @@ namespace Photon.VR.PlayFab
                 Photon.VR.Saving.PhotonVRSaveSystem.Register(saveProvider);
             }
 
-            if (LoadOwnedCosmetics) RefreshOwnedCosmetics();
+            if (LoadsCosmetics) RefreshOwnedCosmetics();
             LoginSucceeded?.Invoke(PlayFabId);
             if (!UsePhotonCustomAuth) return;
 
@@ -180,6 +189,38 @@ namespace Photon.VR.PlayFab
                 if (itemId.StartsWith(prefix, StringComparison.Ordinal))
                     ids.Add(itemId.Substring(prefix.Length));
             PhotonVRManager.SetOwnedCosmetics(ids);
+        }
+
+        private void SendReport(Photon.Realtime.Player target, string reason)
+        {
+            if (target == null || !PlayFabClientAPI.IsClientLoggedIn()) return;
+            string id = target.UserId;
+            if (IsPlayFabId(id))
+            {
+                PlayFabClientAPI.ReportPlayer(new ReportPlayerClientRequest { ReporteeId = id, Comment = reason },
+                    _ => { }, e => PhotonVRLog.Warn("PlayFab report failed: " + e.ErrorMessage));
+                return;
+            }
+            PlayFabClientAPI.WritePlayerEvent(new WriteClientPlayerEventRequest
+            {
+                EventName = "player_reported",
+                Body = new Dictionary<string, object>
+                {
+                    { "reported_user_id", id ?? "" },
+                    { "reported_name", target.NickName ?? "" },
+                    { "reason", reason ?? "" },
+                    { "room", PhotonNetwork.CurrentRoom != null ? PhotonNetwork.CurrentRoom.Name : "" }
+                }
+            }, _ => { }, e => PhotonVRLog.Warn("PlayFab report failed: " + e.ErrorMessage));
+        }
+
+        // PlayFab IDs are 16 hex characters; with Photon custom auth the Photon UserId is the PlayFab ID.
+        private static bool IsPlayFabId(string id)
+        {
+            if (string.IsNullOrEmpty(id) || id.Length != 16) return false;
+            foreach (char c in id)
+                if (!Uri.IsHexDigit(c)) return false;
+            return true;
         }
 
         private static string pushedName;

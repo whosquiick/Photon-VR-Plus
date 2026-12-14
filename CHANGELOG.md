@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.4.0] - 2026-12-14
+A bigger update: hand rotation, cosmetic slots, proper room codes and moderation, plus a cleanup of things that
+didn't pull their weight. 1.3.0 players can still join the same rooms, and old scenes and scripts keep working.
+
+### Added
+- **Hand rotation offsets.** `FixHandRotation` plus a left and right offset on `PhotonVRPlayer`, for hands that point
+  the wrong way. Only applied visually, the network data is unchanged.
+- **Cosmetics.** New `Badge` slot, an Items list per slot (ID to any GameObject), and `ValidateCosmetics` (on) so
+  other players can't push unknown IDs or junk slots onto your copy of them. Optional `OnlyOwnedCosmetics` on the
+  PlayFab manager (off).
+- **Room codes.** `JoinOrCreateRoom(code)`, `GenerateRoomCode()` and `MaxPlayers` / `Gamemode` on the manager.
+  `CleanRoomCodes` (on) uppercases codes and drops anything that isn't a letter or number. Public matchmaking can
+  never land you in a private room.
+- **Moderation.** Kicks can also close the player's connection (`KickWithCloseConnection`, on) and keep them out of
+  that room (`BanKickedFromRoom`, on). New `PhotonVRModeration.Report` with an `OnPlayerReported` event
+  (`AllowReports`, on) and optional PlayFab forwarding (`SendReportsToPlayFab`, off).
+
+### Fixed
+- `PhotonVRPlayerVoice.LocallyMuted` now uses the saved mute list. Before, the mute wasn't saved and could get undone.
+- `PhotonVRVoice` finds subclasses of `PunVoiceClient` / `PhotonVoiceNetwork` and their types in any assembly.
+
+### Removed / deprecated
+- `CreateRoomCode()` is obsolete (numeric codes are easy to guess), use `GenerateRoomCode()`.
+- `PhotonVRSecurity.ReportPlayer()` is obsolete, use `PhotonVRModeration.Report()`.
+- `HideCoinsInMemory` does nothing now. The balance lives on PlayFab, so hiding it locally didn't help.
+- `Playfablogin` is obsolete, use `PhotonVRPlayFabManager`.
+
+### Compatibility
+- Checked against Photon Voice 2.65 and PlayFab UnitySDK 2.246.261204. Nothing Photon VR Plus uses is deprecated.
+
 ## [1.3.0] - 2026-11-24
 A cleanup and hardening pass. Old scenes, prefabs and scripts keep working; nothing public was removed.
 

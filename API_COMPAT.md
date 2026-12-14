@@ -206,6 +206,24 @@ prefab: `VRTopHat`, `VRTopHatWhite` (Head), `VRSunglasses`, `GooglyEyes` (Face).
 - `PhotonVRPlayFabAuth.LoginWithDeviceId()` uses a random ID saved on the device when the platform has no device ID
   (`SystemInfo.unsupportedIdentifier`). Players on those platforms used to share one PlayFab account.
 
+## 1.4.0 notes
+- Nothing removed or renamed. Obsolete (still working): `PhotonVRManager.CreateRoomCode()`,
+  `PhotonVRSecurity.ReportPlayer()`, `PhotonVRPlayFabManager.HideCoinsInMemory` (no effect now), `Playfablogin`.
+- New serialized fields: on `PhotonVRManager` `CleanRoomCodes`, `RoomCodeLength`, `ValidateCosmetics`,
+  `KickWithCloseConnection`, `BanKickedFromRoom`, `AllowReports`, `OnPlayerReported`; on `PhotonVRPlayer`
+  `FixHandRotation`, `LeftHandRotationOffset`, `RightHandRotationOffset` and `CosmeticSlot.Items`; on
+  `PhotonVRPlayFabAuth` `OnlyOwnedCosmetics`, `SendReportsToPlayFab`. Old scenes get the defaults.
+- New room property `pvr_bans` (string[] of UserIds). 1.3.0 clients ignore it.
+- New cosmetic slot `Badge`. Prefabs without a `Badge` slot ignore it, including on 1.3.0.
+- Pose wire format unchanged: hand rotation offsets are applied after receiving and never sent.
+- `JoinPrivateRoom` / `JoinRoomByCode` clean codes (uppercase, A-Z 0-9, max 12) when `CleanRoomCodes` is on, so a
+  1.3.0 client in a lowercase room `"abc"` and a 1.4.0 client joining `"abc"` end up in different rooms.
+- `PhotonNetwork.EnableCloseConnection` is no longer always off: it's on while in a room whose current master is the
+  trusted one and `KickWithCloseConnection` is on.
+- `PhotonVRPlayerVoice.LocallyMuted` reads and writes `PhotonVRMuteList`.
+- Voice: no API changes needed for Photon Voice 2.65. PlayFab: compiles against UnitySDK 2.246.261204 with no
+  obsolete calls.
+
 ## 1.3.0 notes
 - No public members were removed or renamed. Serialized fields, RPC names, property keys, the pose wire format and
   every GUID are the same as 1.2.4.
