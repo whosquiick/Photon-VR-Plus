@@ -47,6 +47,21 @@ namespace Photon.VR.Player
         [Tooltip("Add PhotonVRPlayerVoice (PhotonVoiceView + Speaker) at runtime when the prefab has none.")]
         public bool AutoSetupVoice = true;
 
+        [Header("Hand Rotation")]
+        [Tooltip("Add the offsets below to the hand rotations. Turn off to go back to the plain controller rotation.")]
+        public bool FixHandRotation = true;
+        [Tooltip("Extra local rotation for the left hand, in degrees. The default hand models are already turned in the prefab, so leave this at 0 unless your hands look wrong.")]
+        public Vector3 LeftHandRotationOffset = Vector3.zero;
+        [Tooltip("Extra local rotation for the right hand, in degrees.")]
+        public Vector3 RightHandRotationOffset = Vector3.zero;
+
+        /// <summary>The rotation offset currently used for a hand (identity when <see cref="FixHandRotation"/> is off).</summary>
+        public Quaternion GetHandRotationOffset(bool left)
+        {
+            if (!FixHandRotation) return Quaternion.identity;
+            return Quaternion.Euler(left ? LeftHandRotationOffset : RightHandRotationOffset);
+        }
+
         /// <summary>The name shown for this player (their own published name, filtered).</summary>
         public string DisplayName { get; private set; } = "";
 

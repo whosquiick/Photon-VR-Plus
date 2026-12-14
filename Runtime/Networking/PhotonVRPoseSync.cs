@@ -65,6 +65,10 @@ namespace Photon.VR
         private readonly Snapshot[] buffer = new Snapshot[BufferSize];
         private int count;
 
+        private Photon.VR.Player.PhotonVRPlayer player;
+        private Quaternion leftRaw = Quaternion.identity, rightRaw = Quaternion.identity;
+        private bool leftRawSet, rightRawSet;
+
         /// <summary>
         /// Registers this component as the PhotonView's pose source and removes components that would fight it
         /// (legacy PhotonTransformViews on the parts, observed components that are not IPunObservable).
@@ -96,10 +100,23 @@ namespace Photon.VR
                 view.Synchronization = ViewSynchronization.UnreliableOnChange;
         }
 
+        private void Awake()
+        {
+            player = GetComponent<Photon.VR.Player.PhotonVRPlayer>();
+        }
+
         private void Update()
         {
             if (!photonView.IsMine)
                 Interpolate();
+        }
+
+        // Hand rotation offsets from PhotonVRPlayer. They are only visual: the raw rotation is what gets sent,
+        // so older clients see the same thing they did before.
+        private Quaternion HandOffset(Transform t)
+        {
+            if (player == null || t == Head) return Quaternion.identity;
+            return player.GetHandRotationOffset(t == LeftHand);
         }
 
         private void LateUpdate()
@@ -130,10 +147,12 @@ namespace Photon.VR
             return fallbackHead;
         }
 
-        private static void CopyPose(Transform from, Transform to)
+        private void CopyPose(Transform from, Transform to)
         {
-            if (from != null && to != null)
-                to.SetPositionAndRotation(from.position, from.rotation);
+            if (from == null || to == null) return;
+            if (to == LeftHand) { leftRaw = from.rotation; leftRawSet = true; }
+            else if (to == RightHand) { rightRaw = from.rotation; rightRawSet = true; }
+            to.SetPositionAndRotation(from.position, from.rotation * HandOffset(to));
         }
 
         public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
@@ -167,10 +186,14 @@ namespace Photon.VR
             }
         }
 
-        private static void WritePose(PhotonStream stream, Transform t)
+        private void WritePose(PhotonStream stream, Transform t)
         {
             stream.SendNext(t != null ? t.position : Vector3.zero);
-            stream.SendNext(t != null ? t.rotation : Quaternion.identity);
+            Quaternion rot = t != null ? t.rotation : Quaternion.identity;
+            // Send the rotation before the offset was added.
+            if (t != null && t == LeftHand && leftRawSet) rot = leftRaw;
+            else if (t != null && t == RightHand && rightRawSet) rot = rightRaw;
+            stream.SendNext(rot);
         }
 
         private static void ReadPose(PhotonStream stream, out Vector3 pos, out Quaternion rot)
@@ -310,13 +333,18 @@ namespace Photon.VR
         private void SetHand(Transform t, Vector3 pos, Quaternion rot)
         {
             if (t == null) return;
+            bool left = t == LeftHand;
             if (HandSmoothing > 0f && (t.position - pos).sqrMagnitude < 0.25f)
             {
                 float k = 1f - HandSmoothing;
                 pos = Vector3.Lerp(t.position, pos, k);
-                rot = Quaternion.Slerp(t.rotation, rot, k);
+                // Smooth from the raw rotation, otherwise the offset would pile up every frame.
+                Quaternion prev = left ? (leftRawSet ? leftRaw : t.rotation) : (rightRawSet ? rightRaw : t.rotation);
+                rot = Quaternion.Slerp(prev, rot, k);
             }
-            t.SetPositionAndRotation(pos, rot);
+            if (left) { leftRaw = rot; leftRawSet = true; }
+            else { rightRaw = rot; rightRawSet = true; }
+            t.SetPositionAndRotation(pos, rot * HandOffset(t));
         }
 
         private void Apply(Snapshot s)
@@ -326,9 +354,12 @@ namespace Photon.VR
             Set(RightHand, s.RightPos, s.RightRot);
         }
 
-        private static void Set(Transform t, Vector3 pos, Quaternion rot)
+        private void Set(Transform t, Vector3 pos, Quaternion rot)
         {
-            if (t != null) t.SetPositionAndRotation(pos, rot);
+            if (t == null) return;
+            if (t == LeftHand) { leftRaw = rot; leftRawSet = true; }
+            else if (t == RightHand) { rightRaw = rot; rightRawSet = true; }
+            t.SetPositionAndRotation(pos, rot * HandOffset(t));
         }
     }
 }
